@@ -31,9 +31,12 @@ jobs:
 
       - name: Build ChildApp Debug APK
         id: build_child
-        if: hashFiles('ChildApp/build.gradle') != '' || hashFiles('ChildApp/app/build.gradle') != '' || hashFiles('ChildApp/app/build.gradle.kts') != ''
         working-directory: ChildApp
         run: |
+          if [ ! -f "build.gradle" ] && [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]; then
+            echo "ChildApp gradle file not found, skipping."
+            exit 0
+          fi
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace
@@ -51,9 +54,12 @@ jobs:
 
       - name: Build ParentMobile Debug APK
         id: build_parent_mobile
-        if: hashFiles('ParentMobile/build.gradle') != '' || hashFiles('ParentMobile/app/build.gradle') != '' || hashFiles('ParentMobile/app/build.gradle.kts') != ''
         working-directory: ParentMobile
         run: |
+          if [ ! -d "." ] || ([ ! -f "build.gradle" ] && [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]); then
+            echo "ParentMobile gradle file not found, skipping."
+            exit 0
+          fi
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace
@@ -71,7 +77,6 @@ jobs:
 
   check-python:
     runs-on: ubuntu-latest
-    if: hashFiles('ParentApp/**') != ''
 
     steps:
       - name: Checkout repository
@@ -83,8 +88,12 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies and check syntax
-        working-directory: ParentApp
         run: |
+          if [ ! -d "ParentApp" ]; then
+            echo "ParentApp directory not found, skipping."
+            exit 0
+          fi
+          cd ParentApp
           if [ -f "requirements.txt" ] && [ -s "requirements.txt" ]; then
             pip install -r requirements.txt
           fi
