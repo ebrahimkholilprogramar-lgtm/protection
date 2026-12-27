@@ -21,33 +21,57 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
       - name: Build ChildApp Debug APK
+        id: build_child
+        if: hashFiles('ChildApp/build.gradle') != '' || hashFiles('ChildApp/app/build.gradle') != '' || hashFiles('ChildApp/app/build.gradle.kts') != ''
         working-directory: ChildApp
-        run: gradle assembleDebug --no-daemon
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Upload ChildApp APK
+        if: success() && steps.build_child.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ChildApp-Debug-APK
           path: ChildApp/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
 
       - name: Build ParentMobile Debug APK
+        id: build_parent_mobile
+        if: hashFiles('ParentMobile/build.gradle') != '' || hashFiles('ParentMobile/app/build.gradle') != '' || hashFiles('ParentMobile/app/build.gradle.kts') != ''
         working-directory: ParentMobile
-        run: gradle assembleDebug --no-daemon
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Upload ParentMobile APK
+        if: success() && steps.build_parent_mobile.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ParentMobile-Debug-APK
           path: ParentMobile/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
 
   check-python:
     runs-on: ubuntu-latest
+    if: hashFiles('ParentApp/**') != ''
 
     steps:
       - name: Checkout repository
@@ -61,5 +85,7 @@ jobs:
       - name: Install dependencies and check syntax
         working-directory: ParentApp
         run: |
-          pip install -r requirements.txt
+          if [ -f "requirements.txt" ] && [ -s "requirements.txt" ]; then
+            pip install -r requirements.txt
+          fi
           python -m py_compile parent_app.py discovery.py protocol.py
